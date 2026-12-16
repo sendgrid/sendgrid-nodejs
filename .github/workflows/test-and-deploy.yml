@@ -5,9 +5,6 @@ on:
     tags: [ '*' ]
   pull_request:
     branches: [ main ]
-  schedule:
-    # Run automatically at 8AM PST Monday-Friday
-    - cron: '0 15 * * 1-5'
   workflow_dispatch:
 
 env:
@@ -32,6 +29,8 @@ jobs:
 
       - name: Artifactory OIDC Auth
         uses: twilio/sdk-actions/artifactory-oidc@0375437914d535a5fb178bdbfdb5d51bdde2616e # v1
+        with:
+          provider-name: github-actions-sendgrid
 
       - name: Set up Node
         uses: actions/setup-node@48b55a011bda9f5d6aeb4c2d9c7362e8dae4041e # v6
@@ -59,9 +58,7 @@ jobs:
           # The release action verifies refs/tags/<tag> in the local clone.
           fetch-depth: 0
 
-      - name: Artifactory OIDC Auth
-        uses: twilio/sdk-actions/artifactory-oidc@0375437914d535a5fb178bdbfdb5d51bdde2616e # v1
-
+      # No artifactory-oidc here: it points ~/.npmrc at Artifactory, and this job publishes to public npm.
       # Node 24+ required for npm OIDC trusted publisher support (npm >= 11.5.1)
       - name: Set up Node
         uses: actions/setup-node@48b55a011bda9f5d6aeb4c2d9c7362e8dae4041e # v6
@@ -74,14 +71,43 @@ jobs:
           changelog-file: CHANGELOG.md
           footer: '**[npm](https://www.npmjs.com/package/@sendgrid/mail/v/${{ github.ref_name }})**'
 
-      - run: npm install
-
-      # Lerna monorepo: publish every package whose version isn't on npm yet, via OIDC trusted publishing.
+      # Lerna monorepo: lerna (via librarian) versions and tags; npm publishes each package.
+      # lerna 3 can't authenticate with npm trusted publishing, so packages are published with npm directly.
+      # Publishes every package whose version isn't on npm yet, in dependency order, via OIDC with provenance.
       # Each @sendgrid/* package needs a trusted publisher configured on npmjs.com for this repo and workflow.
-      - name: Publish to npm
-        run: ./node_modules/.bin/lerna publish from-package --yes --no-verify-access
+      - name: Validate tag + publish to npm
         env:
-          npm_config_provenance: 'true'
+          TAG: ${{ github.ref_name }}
+          REGISTRY: https://registry.npmjs.org
+        run: |
+          set -euo pipefail
+
+          VERSION=$(node -p "require('./lerna.json').version")
+          if [ "$TAG" != "$VERSION" ]; then
+            echo "::error::Tag $TAG does not match lerna.json version $VERSION"
+            exit 1
+          fi
+
+          NPM_VERSION=$(npm --version)
+          if ! node -e "const [a,b,c]=process.argv[1].split('.').map(Number); process.exit(a>11||(a===11&&(b>5||(b===5&&c>=1)))?0:1)" "$NPM_VERSION"; then
+            echo "::error::npm $NPM_VERSION is too old for trusted publishing (needs >= 11.5.1)"
+            exit 1
+          fi
+
+          DIST_TAG=latest
+          case "$VERSION" in *-*) DIST_TAG=next ;; esac
+
+          for dir in helpers client mail contact-importer inbound-mail-parser eventwebhook subscription-widget; do
+            NAME=$(node -p "require('./packages/$dir/package.json').name")
+            PKG_VERSION=$(node -p "require('./packages/$dir/package.json').version")
+            # npm view prints nothing (exit 0) for a missing version of an existing package.
+            if [ -n "$(npm view "$NAME@$PKG_VERSION" version --registry "$REGISTRY" 2>/dev/null || true)" ]; then
+              echo "$NAME@$PKG_VERSION is already on npm, skipping"
+              continue
+            fi
+            echo "Publishing $NAME@$PKG_VERSION"
+            (cd "packages/$dir" && npm publish --registry "$REGISTRY" --access public --provenance --ignore-scripts --tag "$DIST_TAG")
+          done
 
 #      - name: Submit metric to Datadog
 #        uses: sendgrid/dx-automator/actions/datadog-release-metric@08b601b726671445abc798ed59881766ec8fefc6 # main

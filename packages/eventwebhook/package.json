@@ -10,7 +10,8 @@
   "homepage": "https://sendgrid.com",
   "repository": {
     "type": "git",
-    "url": "git://github.com/sendgrid/sendgrid-nodejs.git"
+    "url": "git+https://github.com/sendgrid/sendgrid-nodejs.git",
+    "directory": "packages/eventwebhook"
   },
   "publishConfig": {
     "access": "public"

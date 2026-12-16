@@ -1,6 +1,7 @@
 {
     "compilerOptions": {
         "noEmit": true,
+        "types": ["node"],
         "module": "commonjs",
         "target": "es6",
         "baseUrl": ".",
