@@ -9,6 +9,11 @@
   },
   "author": "",
   "license": "ISC",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/sendgrid/sendgrid-nodejs.git",
+    "directory": "packages/subscription-widget"
+  },
   "dependencies": {
     "body-parser": "^1.15.2",
     "express": "^4.14.0",

@@ -16,7 +16,8 @@
   "homepage": "https://sendgrid.com",
   "repository": {
     "type": "git",
-    "url": "git://github.com/sendgrid/sendgrid-nodejs.git"
+    "url": "git+https://github.com/sendgrid/sendgrid-nodejs.git",
+    "directory": "packages/inbound-mail-parser"
   },
   "publishConfig": {
     "access": "public"
