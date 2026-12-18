@@ -43,6 +43,25 @@ describe('mergeData', function() {
       mergeData(obj1, 4);
     }).to.throw(Error);
   });
+  it('should overwrite with falsy values', function() {
+    const result = mergeData(
+      {enable: true, count: 5, name: 'base', note: 'base'},
+      {enable: false, count: 0, name: '', note: null}
+    );
+    expect(result.enable).to.equal(false);
+    expect(result.count).to.equal(0);
+    expect(result.name).to.equal('');
+    expect(result.note).to.equal(null);
+  });
+  it('should keep base values for undefined data values', function() {
+    const result = mergeData(
+      {method: 'GET', url: '/v3/mail/send'},
+      {method: undefined, url: undefined, extra: undefined}
+    );
+    expect(result.method).to.equal('GET');
+    expect(result.url).to.equal('/v3/mail/send');
+    expect(result).not.to.have.property('extra');
+  });
   it('should overwrite arrays', function() {
     expect(merged).to.have.property('arr');
     expect(merged.arr).to.be.an.instanceof(Array);
