@@ -20,11 +20,17 @@ module.exports = function mergeData(base, data) {
   for (const key in data) {
     //istanbul ignore else
     if (data.hasOwnProperty(key)) {
-      if (data[key] && Array.isArray(data[key])) {
+      // An undefined value means not provided, so keep the base value.
+      // Other falsy values such as false, 0 and '' are real values and
+      // must override the base.
+      if (typeof data[key] === 'undefined') {
+        continue;
+      }
+      if (Array.isArray(data[key])) {
         merged[key] = data[key];
-      } else if (data[key] && typeof data[key] === 'object') {
+      } else if (data[key] !== null && typeof data[key] === 'object') {
         merged[key] = Object.assign({}, data[key]);
-      } else if (data[key]) {
+      } else {
         merged[key] = data[key];
       }
     }
